@@ -2,6 +2,7 @@ import express from 'express';
 import dotenv from 'dotenv';
 import { initializeDatabase } from './db.js';
 import tasksRouter from './routes/tasks.js';
+import planRouter from './routes/plan.js';
 
 dotenv.config();
 
@@ -16,6 +17,7 @@ initializeDatabase();
 
 // Routes
 app.use('/api/tasks', tasksRouter);
+app.use('/api/plan', planRouter);
 
 // Health check endpoint
 app.get('/health', (req, res) => {
