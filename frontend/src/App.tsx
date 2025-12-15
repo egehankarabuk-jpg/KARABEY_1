@@ -13,7 +13,9 @@ export default function App() {
     <div className={styles.app}>
       <Header currentPage={currentPage} onNavigate={setCurrentPage} />
       <main className={styles.main}>
-        {currentPage === 'dashboard' && <TaskDashboard />}
+        {currentPage === 'dashboard' && (
+          <TaskDashboard onNavigateToPlan={() => setCurrentPage('plan')} />
+        )}
         {currentPage === 'plan' && <PlanView />}
       </main>
     </div>

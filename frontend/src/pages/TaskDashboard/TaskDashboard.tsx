@@ -6,12 +6,20 @@ import Input from '@/components/Input/Input'
 import LoadingSpinner from '@/components/LoadingSpinner/LoadingSpinner'
 import styles from './TaskDashboard.module.css'
 
-export default function TaskDashboard() {
+type DurationUnit = 'minutes' | 'hours'
+
+interface TaskDashboardProps {
+  onNavigateToPlan?: () => void
+}
+
+export default function TaskDashboard({ onNavigateToPlan }: TaskDashboardProps) {
   const [tasks, setTasks] = useState<Task[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
+  const [submitLoading, setSubmitLoading] = useState(false)
+  const [name, setName] = useState('')
+  const [duration, setDuration] = useState('')
+  const [durationUnit, setDurationUnit] = useState<DurationUnit>('minutes')
   const [priority, setPriority] = useState<'low' | 'medium' | 'high'>('medium')
 
   useEffect(() => {
@@ -34,41 +42,47 @@ export default function TaskDashboard() {
 
   async function handleAddTask(e: React.FormEvent) {
     e.preventDefault()
-    if (!title.trim()) {
-      setError('Task title is required')
+    if (!name.trim()) {
+      setError('Task name is required')
+      return
+    }
+
+    if (!duration.trim()) {
+      setError('Duration is required')
+      return
+    }
+
+    const durationNum = parseInt(duration, 10)
+    if (isNaN(durationNum) || durationNum <= 0) {
+      setError('Duration must be a positive number')
       return
     }
 
     try {
       setError(null)
+      setSubmitLoading(true)
+      const durationInMinutes =
+        durationUnit === 'hours' ? durationNum * 60 : durationNum
+
       const newTask = await taskApi.createTask({
-        title: title.trim(),
-        description: description.trim() || undefined,
+        name: name.trim(),
+        duration_minutes: durationInMinutes,
         priority,
-        completed: false,
       })
       setTasks([...tasks, newTask])
-      setTitle('')
-      setDescription('')
+      setName('')
+      setDuration('')
+      setDurationUnit('minutes')
       setPriority('medium')
     } catch (err) {
       const apiError = err as ApiError
       setError(apiError.message || 'Failed to create task')
+    } finally {
+      setSubmitLoading(false)
     }
   }
 
-  async function handleToggleTask(id: string) {
-    try {
-      setError(null)
-      const updatedTask = await taskApi.toggleTaskComplete(id)
-      setTasks(tasks.map((t) => (t.id === id ? updatedTask : t)))
-    } catch (err) {
-      const apiError = err as ApiError
-      setError(apiError.message || 'Failed to update task')
-    }
-  }
-
-  async function handleDeleteTask(id: string) {
+  async function handleDeleteTask(id: number) {
     if (!window.confirm('Are you sure you want to delete this task?')) {
       return
     }
@@ -83,22 +97,43 @@ export default function TaskDashboard() {
     }
   }
 
+  function formatDuration(minutes: number): string {
+    if (minutes < 60) {
+      return `${minutes} min`
+    }
+    const hours = Math.floor(minutes / 60)
+    const remainingMinutes = minutes % 60
+    if (remainingMinutes === 0) {
+      return `${hours}h`
+    }
+    return `${hours}h ${remainingMinutes}m`
+  }
+
+  function formatCreatedTime(dateString: string): string {
+    const date = new Date(dateString)
+    return date.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+  }
+
   if (loading) {
     return <LoadingSpinner />
   }
-
-  const completedCount = tasks.filter((t) => t.completed).length
-  const totalCount = tasks.length
 
   return (
     <div className={styles.container}>
       <div className={styles.header}>
         <div>
-          <h2>My Tasks</h2>
-          <p className={styles.subtitle}>
-            {completedCount} of {totalCount} completed
-          </p>
+          <h2>Tasks Dashboard</h2>
+          <p className={styles.subtitle}>{tasks.length} tasks</p>
         </div>
+        <Button onClick={onNavigateToPlan} variant="primary">
+          Plan Oluştur
+        </Button>
       </div>
 
       {error && <div className={styles.error}>{error}</div>}
@@ -107,21 +142,46 @@ export default function TaskDashboard() {
         <h3>Add New Task</h3>
         <form onSubmit={handleAddTask}>
           <Input
-            label="Title"
+            label="Task Name"
             type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Enter task title"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Enter task name"
             required
+            disabled={submitLoading}
           />
-          <Input
-            label="Description (optional)"
-            type="text"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Enter task description"
-          />
+
           <div className={styles.formRow}>
+            <div className={styles.formGroup}>
+              <label htmlFor="duration" className={styles.label}>
+                Duration
+              </label>
+              <div className={styles.durationInput}>
+                <input
+                  id="duration"
+                  type="number"
+                  value={duration}
+                  onChange={(e) => setDuration(e.target.value)}
+                  placeholder="Enter duration"
+                  min="1"
+                  required
+                  disabled={submitLoading}
+                  className={styles.numberInput}
+                />
+                <select
+                  value={durationUnit}
+                  onChange={(e) =>
+                    setDurationUnit(e.target.value as DurationUnit)
+                  }
+                  className={styles.select}
+                  disabled={submitLoading}
+                >
+                  <option value="minutes">Minutes</option>
+                  <option value="hours">Hours</option>
+                </select>
+              </div>
+            </div>
+
             <div className={styles.formGroup}>
               <label htmlFor="priority" className={styles.label}>
                 Priority
@@ -129,8 +189,11 @@ export default function TaskDashboard() {
               <select
                 id="priority"
                 value={priority}
-                onChange={(e) => setPriority(e.target.value as typeof priority)}
+                onChange={(e) =>
+                  setPriority(e.target.value as typeof priority)
+                }
                 className={styles.select}
+                disabled={submitLoading}
               >
                 <option value="low">Low</option>
                 <option value="medium">Medium</option>
@@ -138,50 +201,55 @@ export default function TaskDashboard() {
               </select>
             </div>
           </div>
-          <Button type="submit">Add Task</Button>
+
+          <Button type="submit" disabled={submitLoading}>
+            {submitLoading ? 'Adding...' : 'Add Task'}
+          </Button>
         </form>
       </Card>
 
       <div className={styles.tasksList}>
         {tasks.length === 0 ? (
-          <p className={styles.emptyState}>No tasks yet. Create one to get started!</p>
+          <p className={styles.emptyState}>
+            No tasks yet. Create one to get started!
+          </p>
         ) : (
-          tasks.map((task) => (
-            <Card key={task.id} className={styles.taskCard}>
-              <div className={styles.taskContent}>
-                <div className={styles.taskMain}>
-                  <input
-                    type="checkbox"
-                    checked={task.completed}
-                    onChange={() => handleToggleTask(task.id)}
-                    className={styles.checkbox}
-                  />
-                  <div className={styles.taskInfo}>
-                    <h4 className={`${styles.taskTitle} ${task.completed ? styles.completed : ''}`}>
-                      {task.title}
-                    </h4>
-                    {task.description && (
-                      <p className={styles.taskDescription}>{task.description}</p>
-                    )}
-                  </div>
-                </div>
-                <div className={styles.taskMeta}>
-                  {task.priority && (
-                    <span className={`${styles.priority} ${styles[`priority_${task.priority}`]}`}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Duration</th>
+                <th>Priority</th>
+                <th>Created</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {tasks.map((task) => (
+                <tr key={task.id}>
+                  <td className={styles.nameCell}>{task.name}</td>
+                  <td>{formatDuration(task.duration_minutes)}</td>
+                  <td>
+                    <span
+                      className={`${styles.priority} ${styles[`priority_${task.priority}`]}`}
+                    >
                       {task.priority}
                     </span>
-                  )}
-                  <Button
-                    variant="danger"
-                    size="small"
-                    onClick={() => handleDeleteTask(task.id)}
-                  >
-                    Delete
-                  </Button>
-                </div>
-              </div>
-            </Card>
-          ))
+                  </td>
+                  <td>{formatCreatedTime(task.created_at)}</td>
+                  <td>
+                    <Button
+                      variant="danger"
+                      size="small"
+                      onClick={() => handleDeleteTask(task.id)}
+                    >
+                      Delete
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
       </div>
     </div>

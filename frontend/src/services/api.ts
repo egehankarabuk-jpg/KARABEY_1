@@ -1,14 +1,11 @@
 const API_BASE_URL = '/api'
 
 export interface Task {
-  id: string
-  title: string
-  description?: string
-  completed: boolean
-  priority?: 'low' | 'medium' | 'high'
-  dueDate?: string
-  createdAt?: string
-  updatedAt?: string
+  id: number
+  name: string
+  duration_minutes: number
+  priority: 'low' | 'medium' | 'high'
+  created_at: string
 }
 
 export interface Plan {
@@ -33,7 +30,7 @@ async function handleResponse<T>(response: Response): Promise<T> {
     }
     try {
       const data = await response.json()
-      error.message = data.message || error.message
+      error.message = data.error || data.message || error.message
     } catch {
       // Continue with default error message
     }
@@ -44,7 +41,14 @@ async function handleResponse<T>(response: Response): Promise<T> {
     return undefined as T
   }
 
-  return response.json()
+  const json = await response.json()
+  
+  // Handle both wrapped { data: T } and unwrapped T responses
+  if (json.data !== undefined) {
+    return json.data as T
+  }
+  
+  return json as T
 }
 
 export const taskApi = {
@@ -53,12 +57,12 @@ export const taskApi = {
     return handleResponse<Task[]>(response)
   },
 
-  async getTask(id: string): Promise<Task> {
+  async getTask(id: number): Promise<Task> {
     const response = await fetch(`${API_BASE_URL}/tasks/${id}`)
     return handleResponse<Task>(response)
   },
 
-  async createTask(task: Omit<Task, 'id' | 'createdAt' | 'updatedAt'>): Promise<Task> {
+  async createTask(task: Omit<Task, 'id' | 'created_at'>): Promise<Task> {
     const response = await fetch(`${API_BASE_URL}/tasks`, {
       method: 'POST',
       headers: {
@@ -69,7 +73,7 @@ export const taskApi = {
     return handleResponse<Task>(response)
   },
 
-  async updateTask(id: string, task: Partial<Task>): Promise<Task> {
+  async updateTask(id: number, task: Partial<Task>): Promise<Task> {
     const response = await fetch(`${API_BASE_URL}/tasks/${id}`, {
       method: 'PUT',
       headers: {
@@ -80,16 +84,11 @@ export const taskApi = {
     return handleResponse<Task>(response)
   },
 
-  async deleteTask(id: string): Promise<void> {
+  async deleteTask(id: number): Promise<void> {
     const response = await fetch(`${API_BASE_URL}/tasks/${id}`, {
       method: 'DELETE',
     })
     return handleResponse<void>(response)
-  },
-
-  async toggleTaskComplete(id: string): Promise<Task> {
-    const task = await this.getTask(id)
-    return this.updateTask(id, { completed: !task.completed })
   },
 }
 

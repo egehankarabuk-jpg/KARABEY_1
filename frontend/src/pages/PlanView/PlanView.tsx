@@ -80,12 +80,13 @@ export default function PlanView() {
     }
   }
 
-  async function handleAddTaskToPlan(taskId: string) {
+  async function handleAddTaskToPlan(taskId: number) {
     if (!selectedPlan) return
 
     try {
       setError(null)
-      const updatedTaskIds = [...selectedPlan.taskIds, taskId]
+      const taskIdStr = String(taskId)
+      const updatedTaskIds = [...selectedPlan.taskIds, taskIdStr]
       const updatedPlan = await planApi.updatePlan(selectedPlan.id, {
         taskIds: updatedTaskIds,
       })
@@ -97,12 +98,13 @@ export default function PlanView() {
     }
   }
 
-  async function handleRemoveTaskFromPlan(taskId: string) {
+  async function handleRemoveTaskFromPlan(taskId: number) {
     if (!selectedPlan) return
 
     try {
       setError(null)
-      const updatedTaskIds = selectedPlan.taskIds.filter((id) => id !== taskId)
+      const taskIdStr = String(taskId)
+      const updatedTaskIds = selectedPlan.taskIds.filter((id) => id !== taskIdStr)
       const updatedPlan = await planApi.updatePlan(selectedPlan.id, {
         taskIds: updatedTaskIds,
       })
@@ -119,10 +121,10 @@ export default function PlanView() {
   }
 
   const planTasks = selectedPlan
-    ? tasks.filter((t) => selectedPlan.taskIds.includes(t.id))
+    ? tasks.filter((t) => selectedPlan.taskIds.includes(String(t.id)))
     : []
   const availableTasks = selectedPlan
-    ? tasks.filter((t) => !selectedPlan.taskIds.includes(t.id))
+    ? tasks.filter((t) => !selectedPlan.taskIds.includes(String(t.id)))
     : []
 
   return (
@@ -205,8 +207,8 @@ export default function PlanView() {
                         <Card key={task.id} className={styles.taskItem}>
                           <div className={styles.taskItemContent}>
                             <div className={styles.taskItemInfo}>
-                              <h5>{task.title}</h5>
-                              {task.description && <p>{task.description}</p>}
+                              <h5>{task.name}</h5>
+                              <p>{task.priority} - {Math.floor(task.duration_minutes / 60)}h {task.duration_minutes % 60}m</p>
                             </div>
                             <Button
                               variant="danger"
@@ -230,8 +232,8 @@ export default function PlanView() {
                         <Card key={task.id} className={styles.taskItem}>
                           <div className={styles.taskItemContent}>
                             <div className={styles.taskItemInfo}>
-                              <h5>{task.title}</h5>
-                              {task.description && <p>{task.description}</p>}
+                              <h5>{task.name}</h5>
+                              <p>{task.priority} - {Math.floor(task.duration_minutes / 60)}h {task.duration_minutes % 60}m</p>
                             </div>
                             <Button
                               variant="secondary"
