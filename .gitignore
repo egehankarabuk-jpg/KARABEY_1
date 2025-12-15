@@ -2,6 +2,7 @@
 node_modules/
 package-lock.json
 yarn.lock
+pnpm-lock.yaml
 
 # Production builds
 dist/
@@ -19,7 +20,6 @@ build/
 *.swp
 *.swo
 *~
-.DS_Store
 *.iml
 
 # OS files
